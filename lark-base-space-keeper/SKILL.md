@@ -200,8 +200,9 @@ the profile's inbox Epic. Never leave a card without one. A new Epic is its own
 row ahead of the cards that use it.
 
 **Keys.** With `key.mode` `sequential`, number the new cards from `next_key` in
-table order. These are provisional until step 7. With `auto`, Lark numbers them:
-leave the key out of the payload.
+table order. These are provisional until step 7. With `auto`, Lark sets them:
+leave the key out of the payload and show `set by Lark` in the preview's Key
+column. Never predict the number; a deleted card's number is not reused.
 
 ### 6. Preview and approval
 
@@ -221,21 +222,29 @@ and one line telling the caller to show it to a person and rerun with approval.
 
 1. **Read the cards again and rerun `plan`.** Other people add cards while a
    preview waits. If `next_key` moved, renumber and say so in the report; a key is
-   not part of what the user judged. If a new duplicate appeared, stop and show it.
+   not part of what the user judged. With `auto` there is no `next_key` and nothing
+   to renumber. If a new duplicate appeared, stop and show it.
 2. Write in table order: select options, profile, Epics, then cards in one
    `+record-batch-create` (200 at most per call, one call at a time), then
-   comments and updates.
+   comments and updates. Save each create response to
+   `work/<board>/created.json`. When the parent field is a link, cards under a new
+   Epic need its `record_id` from that response, so fill it in before creating them.
 3. After each call, append the resulting `record_id`s to the saved preview file,
    so it records progress.
 4. Read the written cards back and compare:
 
    ```bash
    python3 {{CORE_DIR}}/scripts/board_keeper.py verify \
-     --cards work/<board>/readback.ndjson --payload work/<board>/create.json
+     --cards work/<board>/readback.ndjson --payload work/<board>/create.json \
+     --created work/<board>/created.json
    ```
 
-   Read back the whole table, not only the new records, so a key taken by someone
-   else at the same moment shows as `found: 2`. When that happens, say so and
+   `--created` is how a card is found when `key.mode` is `auto`, since no key was
+   sent. Pair each payload with its own response. Each result's `key` is the key
+   the card got: use it in the report.
+
+   Read back the whole table, not only the new records, so with `sequential` keys
+   one taken by someone else at the same moment shows as `found: 2`. Then say so and
    propose the next free key for your card as a new preview row. Writes settle a
    few seconds late; on a mismatch, read once more before reporting it. Report a
    real mismatch; do not silently fix it.

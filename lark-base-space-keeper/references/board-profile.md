@@ -106,11 +106,11 @@ with different columns. Roles without a column are left out.
 |---|---|
 | `fields` | `key`, `summary`, `type`, `status`, `description`, and `labels` are required |
 | `read_only_fields` | Never written, such as columns that hold imported data |
-| `key.mode` | `sequential`: the skill writes `<prefix><n>`. `auto`: an auto-number field does |
+| `key.mode` | `sequential`: the skill writes `<prefix><n>`. `auto`: Lark sets it, through an auto-number field or a formula on one; the skill never writes it |
 | `statuses.done` | Closes a card: dedupe and triage treat every other status as open |
 | `severity.target` | `labels`, `priority`, or `none` |
 | `epics` | Leave the whole key out for a board without Epics |
-| `epics.parent_format` | Used when the parent field is text. For a link field, send `[{"id": "<record_id>"}]` of the Epic instead |
+| `epics.parent_format` | Only for a text parent field. For a link field, leave it out and send `[{"id": "<record_id>"}]` of the parent |
 | `labels.exactly_one` | Prefixes every created card needs exactly one label from |
 | `defaults` | Cell values for fields the record does not set, in lark-cli's value shape |
 
@@ -172,9 +172,25 @@ python3 {{CORE_DIR}}/scripts/board_keeper.py add-option \
 - **Inbox.** One Epic, `Pending - Missing Epic`, for work that must be recorded now
   and has no clear home.
 - **New Epics.** Propose one only for a durable outcome that no Epic covers, named
-  by `epics.naming`. It is its own row ahead of the cards, and they take its key.
+  by `epics.naming`. It is its own row ahead of the cards, and they take its key,
+  or its `record_id` when the parent field is a link.
 - A text parent field holds the Epic's name as typed. If an Epic was renamed, its
-  cards keep the old text; mention it, do not fix it unasked.
+  cards keep the old text; mention it, do not fix it unasked. A link shows the
+  Epic's current name.
+
+### Parent as a link
+
+When someone asks how to get a parent link and an Epic tree, this is what works.
+Changing the table is a separate request (Rule 9).
+
+- Use a one-way link to the same table, limited to one record
+  (`"multiple": false`). The tree needs a single-record link.
+- Do not create a two-way link to the same table with lark-cli: 1.0.101 returns an
+  ID for the second field, but that field does not exist.
+- The tree is a setting of a grid view, and lark-cli has no command for it. In the
+  browser: View Settings, "Select parent field".
+- A view filter hides a closed card, but a closed parent still shows in the tree
+  while one of its children matches.
 
 ## Triage filters
 
@@ -195,8 +211,8 @@ creation, because a table has no last-changed date unless someone added that fie
 2. Draft a profile from the schema, adjusted to what exists:
    - map each role to a real field; a required role with no field means this table
      cannot be a board yet, so say which field is missing and stop;
-   - `key`: `auto` for an auto-number field, `sequential` when the keys follow
-     `<prefix><n>`;
+   - `key`: `auto` for an auto-number field or a formula, `sequential` for a text
+     field whose keys follow `<prefix><n>`;
    - `known` from the labels cards use, each with a guessed meaning;
    - `epics` only when the type field has an Epic-like option. Find the inbox; when
      there is none, creating it is a preview row before any card;

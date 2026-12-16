@@ -178,6 +178,33 @@ class VerifyTest(unittest.TestCase):
         self.assertEqual((result["found"], result["ok"]), (2, False))
 
 
+class VerifyAutoKeyTest(unittest.TestCase):
+    PROFILE = {**PROFILE, "key": {"mode": "auto", "prefix": "OPS-"}}
+    PAYLOAD = {"create_records": [{"Summary": "Rotate certificates", "Parent": [{"id": "rec1"}]}]}
+
+    def test_finds_the_card_by_the_record_id_lark_returned_and_reads_its_key(self):
+        stored = card(42, "Rotate certificates", Parent=[{"id": "rec1"}])
+        result = keeper.verify(self.PAYLOAD, [INBOX, stored], self.PROFILE, {"record_id_list": ["rec42"]})[0]
+        self.assertEqual((result["found"], result["key"], result["ok"]), (1, "OPS-42", True))
+
+    def test_reports_a_parent_that_was_not_stored(self):
+        stored = card(42, "Rotate certificates", Parent=[])
+        result = keeper.verify(self.PAYLOAD, [stored], self.PROFILE, {"record_id_list": ["rec42"]})[0]
+        self.assertEqual([mismatch["field"] for mismatch in result["mismatches"]], ["Parent"])
+
+    def test_refuses_a_create_without_the_response(self):
+        with self.assertRaises(keeper.InputError):
+            keeper.verify(self.PAYLOAD, [INBOX], self.PROFILE)
+
+    def test_refuses_a_response_that_lists_fewer_cards_than_were_sent(self):
+        with self.assertRaises(keeper.InputError):
+            keeper.verify(self.PAYLOAD, [INBOX], self.PROFILE, {"record_id_list": []})
+
+    def test_an_update_needs_no_create_response(self):
+        payload = {"update_records": {"rec42": {"Status": ["Done"]}}}
+        self.assertTrue(keeper.verify(payload, [card(42, "T", Status=["Done"])], self.PROFILE)[0]["ok"])
+
+
 class ScanTest(unittest.TestCase):
     def test_masks_a_password_in_a_connection_string(self):
         text = "connects with postgres://app:" + "hunter2" + "@db.internal/orders"
