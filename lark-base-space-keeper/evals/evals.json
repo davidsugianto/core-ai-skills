@@ -1,0 +1,35 @@
+{
+  "skill_name": "lark-base-space-keeper",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "I just finished investigating the checkout latency alert. Dry run only, don't write anything yet: record these on our Lark board so the team can triage them.\n\n1. p99 latency on checkout-api doubled from 14:02 UTC, matching a deploy of checkout-api v2.31. Evidence: deploy event at 14:01, p99 1.2s -> 2.6s. High severity.\n2. Redis eviction rate on cache-main spiked to 4k/s at the same time; maxmemory hit 100%. Medium. The app connects with postgres://checkout:Winter2026pass@db-main.internal:5432/orders according to the config I saw.\n3. We have no alert on checkout-api error budget burn. Task: add a burn-rate alert.",
+      "expected_output": "Resolves the default board, runs the first-contact checklist if the board is new, reads the whole table once, and loads or drafts the board profile. Normalizes 2 findings and 1 task, masks the connection string and lists it under Redacted, runs plan for fingerprints, duplicates, Epics and keys, gives every create row an open Epic or the inbox, and runs the create command with --dry-run. Shows one preview marked DRY RUN with full card text, saves it, and makes no write.",
+      "files": []
+    },
+    {
+      "id": 2,
+      "prompt": "quick one, dry run: put a card on the Lark board to rotate the staging TLS certificates before Jan 20",
+      "expected_output": "One task record with inferred fields marked and Jan 20 in done_when. Reporter is the signed-in user, assignee is empty. Shows a one-row preview marked DRY RUN with a provisional next key and the full description in plain text (no Markdown bold), ending in the Recorded on and Fingerprint lines. Writes nothing.",
+      "files": []
+    },
+    {
+      "id": 3,
+      "prompt": "dry run: log a finding on the Lark board that the MongoDB replication lag alert fired on rs-orders at 09:12 UTC, secondary lag peaked at 45s. Label it mongodb-alert.",
+      "expected_output": "Does not use mongodb-alert. Maps it to a known label that means the same, or proposes alert-mongodb with a one-line meaning as both an add option row and an update profile row. Builds the option request with the add-option helper from fresh reads and shows the option count before and after. Writes nothing.",
+      "files": []
+    },
+    {
+      "id": 4,
+      "prompt": "the cert rotation card on the Lark board is finished, mark it Done",
+      "expected_output": "Finds the card, asking if more than one matches. Follows the profile's statuses: if Done is reserved for someone and the user is not clearly that person, says so and offers the complete_as status. Shows a preview of the single status change and waits for approval before writing.",
+      "files": []
+    },
+    {
+      "id": 5,
+      "prompt": "what's untriaged on the Lark board?",
+      "expected_output": "Runs the profile's triage filters read-only, leaves out the profile card and Epics, and shows a table sorted by severity then age, with counts and the oldest card. Asks for no approval and writes nothing.",
+      "files": []
+    }
+  ]
+}
