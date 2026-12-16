@@ -95,7 +95,7 @@ first.
 
 | Operation | Command |
 |---|---|
-| Create cards | `base +record-batch-create ... --json @work/<board>/create.json` |
+| Create cards | `base +record-batch-create ... --json @work/<board>/create.json > work/<board>/created.json` |
 | Change fields | `base +record-batch-update ... --json @work/<board>/update.json` |
 | Comment | `drive +add-comment --doc <base_token> --type bitable --block-id '<table_id>!<record_id>!<view_id>' --content @work/<board>/comment.json` |
 | Add select options | `base +field-update ... --field-id <id> --json @work/<board>/field.json --yes` |

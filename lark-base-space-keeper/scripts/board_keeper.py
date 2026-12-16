@@ -6,7 +6,8 @@ Usage:
   board_keeper.py plan       --cards cards.ndjson --batch batch.json [--profile draft.json]
   board_keeper.py scan       --batch batch.json
   board_keeper.py add-option --field field.json --options options.json --name <option> [--name <option> ...]
-  board_keeper.py verify     --cards readback.ndjson --payload payload.json [--profile draft.json]
+  board_keeper.py verify     --cards readback.ndjson --payload payload.json [--created response.json]
+                             [--profile draft.json]
 
 Inputs are lark-cli outputs saved as files:
   cards.ndjson   base +record-list (whole table, all fields)
@@ -14,6 +15,7 @@ Inputs are lark-cli outputs saved as files:
   field.json     base +field-get
   options.json   base +field-search-options --limit 200
   payload.json   the --json body sent to +record-batch-create or +record-batch-update
+  response.json  the output of +record-batch-create; needed when the profile's key.mode is auto
   batch.json     the record batch described in references/records.md
 
 Every command prints JSON. Exit status: 0 ok, 1 something needs attention, 2 bad input.
@@ -542,21 +544,42 @@ def comparable(value):
     return value
 
 
-def sent_cards(payload, key_field):
+def created_record_ids(payload, created):
+    """The record_id of each created card, in the order sent. The only handle on a card whose key Lark sets."""
+    if created is None:
+        raise InputError("Lark sets the keys on this board; pass the +record-batch-create output with --created")
+
+    record_ids = created.get("record_id_list", [])
+    expected = len(payload["create_records"])
+    if len(record_ids) != expected:
+        raise InputError(f"the create response lists {len(record_ids)} cards, the payload has {expected}")
+    return record_ids
+
+
+def sent_cards(payload, profile, created):
     """(how to find the card, the fields sent) for a create or an update payload."""
-    for sent in payload.get("create_records", []):
-        yield (key_field, sent.get(key_field)), sent
+    key_field = profile["fields"]["key"]
+    creates = payload.get("create_records", [])
+
+    if creates and profile["key"]["mode"] == "auto":
+        for record_id, sent in zip(created_record_ids(payload, created), creates):
+            yield ("record_id", record_id), sent
+    else:
+        for sent in creates:
+            yield (key_field, sent.get(key_field)), sent
+
     for record_id, sent in payload.get("update_records", {}).items():
         yield ("record_id", record_id), sent
 
 
-def verify(payload, cards, profile):
+def verify(payload, cards, profile, created=None):
     key_field = profile["fields"]["key"]
     results = []
-    for (field, value), sent in sent_cards(payload, key_field):
+    for (field, value), sent in sent_cards(payload, profile, created):
         found = [card for card in cards if value is not None and card.get(field) == value]
         result = {"card": value, "found": len(found), "mismatches": []}
         if len(found) == 1:
+            result["key"] = found[0].get(key_field)
             for name, expected in sent.items():
                 if comparable(found[0].get(name)) != comparable(expected):
                     result["mismatches"].append({"field": name, "sent": expected, "stored": found[0].get(name)})
@@ -608,7 +631,8 @@ def run_add_option(args):
 
 def run_verify(args):
     cards = load_cards(args.cards)
-    results = verify(load_json(args.payload), cards, resolve_profile(cards, args.profile))
+    created = load_data(args.created) if args.created else None
+    results = verify(load_json(args.payload), cards, resolve_profile(cards, args.profile), created)
     return results, all(result["ok"] for result in results)
 
 
@@ -642,6 +666,7 @@ def parse_args():
     command = commands.add_parser("verify", help="compare what was sent with what the table stored")
     command.add_argument("--cards", required=True)
     command.add_argument("--payload", required=True)
+    command.add_argument("--created", help="saved +record-batch-create output, for boards where Lark sets the keys")
     command.add_argument("--profile")
     command.set_defaults(run=run_verify)
     return parser.parse_args()
